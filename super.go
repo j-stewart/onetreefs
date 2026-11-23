@@ -190,7 +190,7 @@ func FormatDevice(dev BlockDevice, sb Superblock, rootdirUpdate []KV) syscall.Er
 
 	rootlog := EmptyRootLog(dev, &sb, size)
 	rootlog.logAge = 1
-	rootlog.lastFreeInode = 2 // rootdir inode is 1
+	rootlog.nextInode = 2 // rootdir inode is 1
 	var blockno uint64 = rootlog.lastFreeBlock
 	rootlog.lastFreeBlock++
 	root := &Leaf{rootdirUpdate}

@@ -17,7 +17,7 @@ type RootLog struct {
 	maxgen        uint32
 	lastFreeBlock uint64 // TODO track lastAllocatedBlock/Inode
 	totalFree     uint64
-	lastFreeInode uint64
+	nextInode     uint64
 
 	superblockSize uint32
 	dev            BlockDevice
@@ -163,8 +163,8 @@ func (rl *RootLog) FreeBlock(blockno uint64) {
 func (rl *RootLog) AllocInode() uint64 {
 	rl.lock.Lock()
 	defer rl.lock.Unlock()
-	inode := rl.lastFreeInode
-	rl.lastFreeInode++
+	inode := rl.nextInode
+	rl.nextInode++
 	return inode
 }
 
@@ -174,7 +174,7 @@ func (rl *RootLog) WriteUpdate(entries []RootLogEntry) syscall.Errno {
 	a := NewBlockAllocator(rl.Superblock)
 	t := time.Now()
 	// this could be conditional only if it increases
-	entries = append(entries, &AllocInodeEntry{rl.lastFreeInode - 1})
+	entries = append(entries, &NextInodeEntry{rl.nextInode})
 	rl.SerializeUpdate(a, t, entries)
 
 	rl.lock.Lock()
@@ -217,7 +217,7 @@ func (rl *RootLog) WriteUpdate(entries []RootLogEntry) syscall.Errno {
 
 func (rl *RootLog) toEntries() (entries []RootLogEntry) {
 	// must be called with rl.lock held
-	entries = append(entries, &AllocInodeEntry{rl.lastFreeInode - 1})
+	entries = append(entries, &NextInodeEntry{rl.nextInode})
 	for name, gen := range rl.snapshots {
 		entries = append(entries, &NewSnapshotEntry{name, gen})
 	}
@@ -271,7 +271,7 @@ type DeadSnapshotEntry struct {
 	gen  uint32
 }
 
-type AllocInodeEntry struct {
+type NextInodeEntry struct {
 	inode uint64
 }
 
@@ -317,8 +317,8 @@ func (e *DeadSnapshotEntry) Replay(rl *RootLog) {
 	// TODO clean up deadlists
 }
 
-func (e *AllocInodeEntry) Replay(rl *RootLog) {
-	rl.lastFreeInode = max(rl.lastFreeInode, e.inode+1)
+func (e *NextInodeEntry) Replay(rl *RootLog) {
+	rl.nextInode = max(rl.nextInode, e.inode)
 }
 
 const (
@@ -328,7 +328,8 @@ const (
 	NewRootEntrySig
 	NewSnapshotEntrySig
 	DeadSnapshotEntrySig
-	AllocInodeEntrySig
+	DeprecatedAllocInodeEntrySig
+	NextInodeEntrySig
 )
 
 func (e *AllocEntry) Serialize(b DataWriter) {
@@ -368,8 +369,8 @@ func (e *DeadSnapshotEntry) Serialize(b DataWriter) {
 	b.WriteData([]byte(e.name))
 }
 
-func (e *AllocInodeEntry) Serialize(b DataWriter) {
-	b.Write64(AllocInodeEntrySig)
+func (e *NextInodeEntry) Serialize(b DataWriter) {
+	b.Write64(NextInodeEntrySig)
 	b.Write64(e.inode)
 }
 
@@ -393,8 +394,10 @@ func DeserializeRootLogEntry(b *BlockReader) (RootLogEntry, error) {
 		namelen := b.Read32()
 		name := string(b.ReadData(namelen))
 		return &DeadSnapshotEntry{name, gen}, nil
-	case AllocInodeEntrySig:
-		return &AllocInodeEntry{b.Read64()}, nil
+	case DeprecatedAllocInodeEntrySig:
+		return &NextInodeEntry{b.Read64() + 1}, nil
+	case NextInodeEntrySig:
+		return &NextInodeEntry{b.Read64()}, nil
 	default:
 		return nil, fmt.Errorf("Bad rootlog entry of type %x", sig)
 	}
