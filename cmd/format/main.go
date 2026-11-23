@@ -36,8 +36,8 @@ func Format(diskfile string) error {
 		SegSize:    1 << 16,
 		PageSize:   1 << 12,
 		MaxPivot:   256,
-		RootlogRes: 1 << 23,
-		FsSize:     1 << 12,
+		RootlogRes: 1 << 23, // 2 blocks, 8 MiB
+		FsSize:     1 << 12, // 4096 blocks, 16 GiB
 	}
 	kvs := []onetreefs.KV{
 		onetreefs.SerializeAttr(&rootAttr),
