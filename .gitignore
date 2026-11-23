@@ -4,3 +4,5 @@ fs
 !cmd/format
 disk.img
 mnt
+*~
+
