@@ -2,6 +2,7 @@ package onetreefs
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"sync"
 	"syscall"
@@ -46,7 +47,7 @@ func EmptyRootLog(dev BlockDevice, su *Superblock, superblockSize uint32) *RootL
 	}
 }
 
-func ReplayRootLog(dev BlockDevice, su *Superblock, superblockSize uint32) (*RootLog, syscall.Errno) {
+func ReplayRootLog(dev BlockDevice, su *Superblock, superblockSize uint32) (*RootLog, error) {
 	var offset uint64 = uint64(superblockSize)
 	rl := EmptyRootLog(dev, su, superblockSize)
 	rl.totalFree = su.FsSize
@@ -73,13 +74,17 @@ func ReplayRootLog(dev BlockDevice, su *Superblock, superblockSize uint32) (*Roo
 		}
 		count := int(b.Read32())
 		for range count {
-			rle := DeserializeRootLogEntry(b)
+			rle, err := DeserializeRootLogEntry(b)
+			if err != nil {
+				// TODO consider recovering
+				return nil, err
+			}
 			rle.Replay(rl)
 		}
 		offset += uint64(size)
 	}
 	rl.logTail = offset
-	return rl, 0
+	return rl, nil
 }
 
 func (rl *RootLog) GetSnapshotByName(name string) (gen uint32, root BlockRef, err error) {
@@ -124,7 +129,6 @@ func (rl *RootLog) DeleteSnapshot(name string) {
 	delete(rl.roots, gen)
 	rl.WriteUpdate([]RootLogEntry{
 		&DeadSnapshotEntry{name, gen}})
-	return
 }
 
 func (rl *RootLog) AllocBlock() uint64 {
@@ -369,28 +373,29 @@ func (e *AllocInodeEntry) Serialize(b DataWriter) {
 	b.Write64(e.inode)
 }
 
-func DeserializeRootLogEntry(b *BlockReader) RootLogEntry {
-	switch b.Read64() {
+func DeserializeRootLogEntry(b *BlockReader) (RootLogEntry, error) {
+	switch sig := b.Read64(); sig {
 	case AllocEntrySig:
-		return &AllocEntry{b.Read64()}
+		return &AllocEntry{b.Read64()}, nil
 	case FreeEntrySig:
-		return &FreeEntry{b.Read64()}
+		return &FreeEntry{b.Read64()}, nil
 	case DeadlistEntrySig:
-		return &DeadlistEntry{b.Read32(), b.Read32(), b.Read64()}
+		return &DeadlistEntry{b.Read32(), b.Read32(), b.Read64()}, nil
 	case NewRootEntrySig:
-		return &NewRootEntry{DeserializeBlockRef(b), b.Read32()}
+		return &NewRootEntry{DeserializeBlockRef(b), b.Read32()}, nil
 	case NewSnapshotEntrySig:
 		gen := b.Read32()
 		namelen := b.Read32()
 		name := string(b.ReadData(namelen))
-		return &NewSnapshotEntry{name, gen}
+		return &NewSnapshotEntry{name, gen}, nil
 	case DeadSnapshotEntrySig:
 		gen := b.Read32()
 		namelen := b.Read32()
 		name := string(b.ReadData(namelen))
-		return &DeadSnapshotEntry{name, gen}
+		return &DeadSnapshotEntry{name, gen}, nil
 	case AllocInodeEntrySig:
-		return &AllocInodeEntry{b.Read64()}
+		return &AllocInodeEntry{b.Read64()}, nil
+	default:
+		return nil, fmt.Errorf("Bad rootlog entry of type %x", sig)
 	}
-	return nil
 }

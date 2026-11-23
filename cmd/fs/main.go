@@ -15,9 +15,9 @@ func main() {
 	if err != nil {
 		log.Fatalf("error opening disk file: %v\n", err)
 	}
-	super, errno := onetreefs.ReadSuperRoot(dev)
-	if errno != 0 {
-		log.Fatalf("error reading superblock: %v\n", errno)
+	super, err := onetreefs.ReadSuperRoot(dev)
+	if err != nil {
+		log.Fatalf("error reading superblock: %v\n", err)
 	}
 	snap := super.GetSnapshotByName("")
 	if snap == nil {

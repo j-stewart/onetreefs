@@ -1,6 +1,7 @@
 package onetreefs
 
 import (
+	"fmt"
 	"log"
 	"syscall"
 )
@@ -89,21 +90,18 @@ func (sb Superblock) Write(dev BlockDevice) (syscall.Errno, uint32) {
 	return dev.Write(0, b.data), b.Size()
 }
 
-func ReadSuperblock(dev BlockDevice) (sr *Superblock, size uint32) {
+func ReadSuperblock(dev BlockDevice) (sr *Superblock, size uint32, err error) {
 	b, size, errno := ReadLog(dev, 0, SuperblockSig)
 	if errno != 0 {
-		log.Printf("Error reading superblock: %s\n", errno.Error())
-		return nil, 0
+		return nil, 0, errno
 	}
 	if size < SuperblockSize {
-		log.Printf("Error reading superblock: %s\n", errno.Error())
-		return nil, 0
+		return nil, 0, fmt.Errorf("Error reading superblock: expected %d bytes, got %d", SuperblockSize, size)
 	}
 	sr = new(Superblock)
 	sr.Version = b.Read32()
 	if sr.Version != 1 {
-		log.Printf("Bad superblock version %d\n", sr.Version)
-		return nil, 0
+		return nil, 0, fmt.Errorf("Bad superblock version %d", sr.Version)
 	}
 	sr.BlockSize = b.Read32()
 	sr.SegSize = b.Read32()
@@ -237,9 +235,9 @@ var testSuperblock = Superblock{
 
 func createForTest(sb Superblock) *Snapshot {
 	dev := formatForTest(sb)
-	super, errno := ReadSuperRoot(dev)
-	if errno != 0 {
-		log.Fatal("Failed to read superblock: ", errno)
+	super, err := ReadSuperRoot(dev)
+	if err != nil {
+		log.Fatal("Failed to read superblock: ", err)
 	}
 	snap := super.GetSnapshotByName("")
 	if snap == nil {
@@ -248,14 +246,14 @@ func createForTest(sb Superblock) *Snapshot {
 	return snap
 }
 
-func ReadSuperRoot(dev BlockDevice) (*SuperRoot, syscall.Errno) {
-	sb, size := ReadSuperblock(dev)
-	if sb == nil {
-		return nil, syscall.EIO
-	}
-	rootlog, err := ReplayRootLog(dev, sb, size)
-	if err != 0 {
+func ReadSuperRoot(dev BlockDevice) (*SuperRoot, error) {
+	sb, size, err := ReadSuperblock(dev)
+	if err != nil {
 		return nil, err
 	}
-	return &SuperRoot{*sb, dev, rootlog, make(map[BlockRef]Node)}, 0
+	rootlog, err := ReplayRootLog(dev, sb, size)
+	if err != nil {
+		return nil, err
+	}
+	return &SuperRoot{*sb, dev, rootlog, make(map[BlockRef]Node)}, nil
 }
