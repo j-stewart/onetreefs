@@ -158,7 +158,8 @@ To unmount, run `fusermount -u mnt` on Linux or `umount mnt` on Mac.
 
 ## Testing
 
-Run `go test`.
+Run `go test`. To run the pjdfstest POSIX tests there is a docker
+container setup in `/docker-pjdfstest`.
 
 ## Structure
 
@@ -193,7 +194,7 @@ tree would improve write performance dramatically.
 
 File data is currently stored at one entry per 4k block, but with no
 change to the on-disk format and modest coding complexity could move
-to extend based allocation for file data.
+to extent based allocation for file data.
 
 There is the machinery in place for multiple mutable snapshots to
 coexist in the filesystem but that is not exposed externally nor has
@@ -215,8 +216,8 @@ corrupted data.
 ## AI Statement
 
 Everything in this repo is human written. I used AI tools to do some
-research into particulars of the FUSE API and the implementation of
-existing filesystems and to proofread this README.
+research into particulars of the FUSE API, research the implementation of
+existing filesystems, to help with docker config, and to proofread this README.
 
 ## License
 

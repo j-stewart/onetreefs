@@ -1,0 +1,7 @@
+FROM golang:1.27-bookworm
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        fuse3 git gcc automake make linux-headers-arm64 less bsdmainutils
+RUN git clone https://github.com/pjd/pjdfstest /opt/pjdfstest && cd /opt/pjdfstest && autoreconf -ifs && ./configure && make pjdfstest
+
+WORKDIR /onetreefs
