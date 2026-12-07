@@ -12,7 +12,6 @@ type Snapshot struct {
 	gen       uint32
 	sr        *SuperRoot
 	root      BlockRef
-	lastErrno syscall.Errno
 	refcounts map[BlockRef]int
 	deaths    map[BlockRef][]BlockRef
 	lock      sync.Mutex
@@ -100,7 +99,7 @@ func (snap *Snapshot) Upsert(kvs []KV) syscall.Errno {
 		return errno
 	}
 	errno = snap.sr.WriteUpdate(mut.ToRootLogUpdate(newroot))
-	if snap.lastErrno != 0 {
+	if errno != 0 {
 		log.Printf("Failed to commit upsert to rootlog: %s\n", errno.Error())
 		return errno
 	}
