@@ -119,6 +119,10 @@ func CmpKeys(a, b Key) int {
 	panic("unreachable")
 }
 
+func CmpKVs(a, b KV) int {
+	return CmpKeys(a.Key(), b.Key())
+}
+
 func Lt(a, b Key) bool {
 	return CmpKeys(a, b) < 0
 }
@@ -182,7 +186,7 @@ func (kv *DataKV) Slice(newstart, newend uint64) KV {
 
 func (kv *DataKV) Merge(other KV) []KV {
 	if !kv.Overlaps(other) {
-		if CmpKeys(kv.Key(), other.Key()) < 0 {
+		if CmpKVs(kv, other) < 0 {
 			return []KV{kv, other}
 		} else {
 			return []KV{other, kv}
@@ -232,7 +236,7 @@ func (kv *DataKV) Merge(other KV) []KV {
 
 func (kv *DirKV) Merge(other KV) []KV {
 	if !kv.Overlaps(other) {
-		if CmpKeys(kv.Key(), other.Key()) < 0 {
+		if CmpKVs(kv, other) < 0 {
 			return []KV{kv, other}
 		} else {
 			return []KV{other, kv}
@@ -243,7 +247,7 @@ func (kv *DirKV) Merge(other KV) []KV {
 
 func (kv *AttrKV) Merge(other KV) []KV {
 	if !kv.Overlaps(other) {
-		if CmpKeys(kv.Key(), other.Key()) < 0 {
+		if CmpKVs(kv, other) < 0 {
 			return []KV{kv, other}
 		} else {
 			return []KV{other, kv}

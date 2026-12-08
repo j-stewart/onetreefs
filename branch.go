@@ -142,7 +142,7 @@ func (b *Branch) GetNext(key Key) (KV, syscall.Errno) {
 		}
 		if childResult != nil {
 			// if our log result is better just return it
-			if logResult != nil && CmpKeys(logResult.Key(), childResult.Key()) < 0 {
+			if logResult != nil && CmpKVs(logResult, childResult) < 0 {
 				return logResult, 0
 			}
 			// gotta check if the child got killed in our log

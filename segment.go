@@ -45,7 +45,7 @@ func (seg Segment) Coalesce(other Segment) Segment {
 			result = append(result, seg[i].Merge(other[j])...)
 			i++
 			j++
-		} else if CmpKeys(seg[i].Key(), other[j].Key()) < 0 {
+		} else if CmpKVs(seg[i], other[j]) < 0 {
 			result = append(result, seg[i])
 			i++
 		} else {

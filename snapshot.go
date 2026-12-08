@@ -51,7 +51,7 @@ func (snap *Snapshot) NewSnapshotMutator() *SnapshotMutator {
 
 func (snap *Snapshot) Upsert(kvs []KV) syscall.Errno {
 	snap.lock.Lock()
-	slices.SortFunc(kvs, func(a, b KV) int { return CmpKeys(a.Key(), b.Key()) })
+	slices.SortFunc(kvs, CmpKVs)
 
 	mut := snap.NewSnapshotMutator()
 	var newroot BlockRef
