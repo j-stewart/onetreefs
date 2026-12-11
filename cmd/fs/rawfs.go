@@ -168,12 +168,13 @@ func (fs *OneTreeFileSystem) Unlink(
 		update = append(update,
 			onetreefs.DataTombstones(fs.snap, dkv.FileInode, 0, attr.Size)...)
 		// create tombstone for the stat
-		update = append(update, &onetreefs.AttrKV{dkv.FileInode, "", nil})
+		update = append(update, &onetreefs.AttrKV{Inode: dkv.FileInode, Name: "", Data: nil})
 	} else {
 		update = append(update, onetreefs.SerializeAttr(attr))
 	}
+
 	update = append(update,
-		&onetreefs.DirKV{dkv.Inode, dkv.Hash, dkv.Filename, 0, dkv.Mode})
+		&onetreefs.DirKV{Inode: dkv.Inode, Hash: dkv.Hash, Filename: dkv.Filename, FileInode: 0, Mode: dkv.Mode})
 	return fuse.Status(fs.snap.Upsert(update))
 }
 
@@ -220,7 +221,7 @@ func (fs *OneTreeFileSystem) Symlink(
 			&onetreefs.DirKV{header.NodeId, onetreefs.HashFilename(linkName), linkName,
 				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
 			onetreefs.SerializeAttr(&out.Attr),
-			&onetreefs.DataKV{out.Attr.Ino, 0, out.Attr.Size, []byte(pointedTo)}}))
+			&onetreefs.DataKV{Inode: out.Attr.Ino, Start: 0, End: out.Attr.Size, Data: []byte(pointedTo)}}))
 }
 
 const MAX_SYMLINK = 4096
@@ -317,13 +318,13 @@ func (fs *OneTreeFileSystem) ReadDir(
 	var key onetreefs.Key
 	if input.Offset == 0 {
 		// (re-)start; nil handleKV is allowed
-		key = &onetreefs.DirKey{input.NodeId, input.Offset, ""}
+		key = &onetreefs.DirKey{Inode: input.NodeId, Hash: input.Offset, Filename: ""}
 	} else if handleKV == nil {
 		// no longer open
 		return fuse.OK
 	} else if input.Offset != handleKV.Hash {
 		// seek
-		key = &onetreefs.DirKey{input.NodeId, input.Offset, ""}
+		key = &onetreefs.DirKey{Inode: input.NodeId, Hash: input.Offset, Filename: ""}
 	} else {
 		key = handleKV.Key()
 	}
@@ -385,7 +386,7 @@ func (fs *OneTreeFileSystem) StatFs(
 }
 
 func (fs *OneTreeFileSystem) GetDirEnt(parentInode uint64, name string) (*onetreefs.DirKV, fuse.Status) {
-	kv, errno := fs.snap.Get(&onetreefs.DirKey{parentInode, onetreefs.HashFilename(name), name})
+	kv, errno := fs.snap.Get(&onetreefs.DirKey{Inode: parentInode, Hash: onetreefs.HashFilename(name), Filename: name})
 	if errno != 0 {
 		return nil, fuse.Status(errno)
 	}
@@ -396,7 +397,7 @@ func (fs *OneTreeFileSystem) GetDirEnt(parentInode uint64, name string) (*onetre
 }
 
 func (fs *OneTreeFileSystem) RawGetAttr(ino uint64) (*fuse.Attr, fuse.Status) {
-	kv, errno := fs.snap.Get(&onetreefs.AttrKey{ino, ""})
+	kv, errno := fs.snap.Get(&onetreefs.AttrKey{Inode: ino, Name: ""})
 	if kv == nil {
 		return nil, fuse.ENOENT
 	}
