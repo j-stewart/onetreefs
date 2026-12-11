@@ -356,6 +356,9 @@ func (fs *OneTreeFileSystem) Link(
 	UpdateCtime(attr)
 	attr.Nlink++
 	out.Attr = *attr
+	out.NodeId = input.Oldnodeid
+	out.AttrValid = 86400
+	out.EntryValid = 86400
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
