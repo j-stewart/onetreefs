@@ -180,7 +180,7 @@ has not been exhaustively tested.
 
 Limitations:
 
-- Neither `RmDir` nor `Rename` are implemented in FUSE.
+- `Rename` isn't implemented in FUSE.
 - Currently files that have been unlinked (deleted) are removed
   immediately when their link count goes to 0 whereas they should be
   kept around until they have been closed by all filehandles.

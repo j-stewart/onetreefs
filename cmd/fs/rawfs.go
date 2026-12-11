@@ -173,7 +173,59 @@ func (fs *OneTreeFileSystem) Unlink(
 	return fuse.Status(fs.snap.Upsert(update))
 }
 
-// Rmdir
+func (fs *OneTreeFileSystem) emptyDir(dirInode uint64) (bool, syscall.Errno) {
+	key := &onetreefs.DirKey{Inode: dirInode, Hash: 0, Filename: ""}
+	kv, errno := fs.snap.GetNext(key)
+	if errno != 0 {
+		return false, errno
+	}
+	for kv != nil {
+		if dkv, ok := kv.(*onetreefs.DirKV); ok {
+			if dkv.Filename != "." && dkv.Filename != ".." {
+				return false, 0
+			}
+		}
+		kv, errno = fs.snap.GetNext(kv.Key())
+		if errno != 0 {
+			return false, errno
+		}
+	}
+	return true, 0
+}
+
+func (fs *OneTreeFileSystem) Rmdir(
+	cancel <-chan struct{},
+	header *fuse.InHeader,
+	name string) (code fuse.Status) {
+	dkv, err := fs.GetDirEnt(header.NodeId, name)
+	if err != 0 {
+		return err
+	}
+	dattr, err := fs.RawGetAttr(header.NodeId)
+	if err != 0 {
+		return err
+	}
+	dattr.Nlink-- // account for removing child's ".."
+	empty, errno := fs.emptyDir(dkv.FileInode)
+	if errno != 0 {
+		return fuse.Status(errno)
+	}
+	if !empty {
+		return fuse.Status(syscall.ENOTEMPTY)
+	}
+	update := []onetreefs.KV{
+		// tombstone for target's "."
+		MakeDirEnt(dkv.FileInode, ".", 0, 0),
+		// tombstone for target's ".."
+		MakeDirEnt(dkv.FileInode, "..", 0, 0),
+		// tombstone for the dir entry
+		MakeDirEnt(header.NodeId, name, 0, 0),
+		// create tombstone for the stat
+		&onetreefs.AttrKV{Inode: dkv.FileInode, Name: "", Data: nil},
+		onetreefs.SerializeAttr(dattr)}
+	return fuse.Status(fs.snap.Upsert(update))
+}
+
 // Rename
 
 func (fs *OneTreeFileSystem) Link(
