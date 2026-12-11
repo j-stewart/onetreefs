@@ -113,9 +113,7 @@ func (fs *OneTreeFileSystem) Mknod(
 	fs.MakeInode(input.Mode, input.Rdev, input.Owner, out)
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
-			&onetreefs.DirKV{
-				input.NodeId, onetreefs.HashFilename(name), name,
-				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
+			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
 			onetreefs.SerializeAttr(&out.Attr)}))
 }
 
@@ -139,12 +137,9 @@ func (fs *OneTreeFileSystem) Mkdir(
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			onetreefs.SerializeAttr(attr),
-			&onetreefs.DirKV{input.NodeId, onetreefs.HashFilename(name), name,
-				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
-			&onetreefs.DirKV{out.Attr.Ino, onetreefs.HashFilename("."), ".",
-				out.Attr.Ino, syscall.DT_DIR},
-			&onetreefs.DirKV{out.Attr.Ino, onetreefs.HashFilename(".."), "..",
-				input.NodeId, syscall.DT_DIR},
+			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
+			MakeDirEnt(out.Attr.Ino, ".", out.Attr.Ino, syscall.S_IFDIR),
+			MakeDirEnt(out.Attr.Ino, "..", input.NodeId, syscall.S_IFDIR),
 			onetreefs.SerializeAttr(&out.Attr)}))
 }
 
@@ -196,8 +191,7 @@ func (fs *OneTreeFileSystem) Link(
 	out.Attr = *attr
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
-			&onetreefs.DirKV{input.NodeId, onetreefs.HashFilename(name), name,
-				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
+			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
 			onetreefs.SerializeAttr(&out.Attr)}))
 }
 
@@ -218,8 +212,7 @@ func (fs *OneTreeFileSystem) Symlink(
 	out.Attr.Size = uint64(len(pointedTo))
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
-			&onetreefs.DirKV{header.NodeId, onetreefs.HashFilename(linkName), linkName,
-				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
+			MakeDirEnt(header.NodeId, linkName, out.Attr.Ino, out.Attr.Mode),
 			onetreefs.SerializeAttr(&out.Attr),
 			&onetreefs.DataKV{Inode: out.Attr.Ino, Start: 0, End: out.Attr.Size, Data: []byte(pointedTo)}}))
 }
@@ -252,8 +245,7 @@ func (fs *OneTreeFileSystem) Create(
 	fs.MakeInode(input.Mode, 0, input.Owner, &out.EntryOut)
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
-			&onetreefs.DirKV{input.NodeId, onetreefs.HashFilename(name), name,
-				out.Attr.Ino, byte(out.Attr.Mode >> 12)},
+			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
 			onetreefs.SerializeAttr(&out.Attr)}))
 }
 
@@ -394,6 +386,15 @@ func (fs *OneTreeFileSystem) GetDirEnt(parentInode uint64, name string) (*onetre
 		return nil, fuse.OK
 	}
 	return kv.(*onetreefs.DirKV), fuse.OK
+}
+
+func MakeDirEnt(parentInode uint64, name string, fileInode uint64, mode uint32) *onetreefs.DirKV {
+	return &onetreefs.DirKV{
+		Inode:     parentInode,
+		Hash:      onetreefs.HashFilename(name),
+		Filename:  name,
+		FileInode: fileInode,
+		Mode:      byte(mode >> 12)}
 }
 
 func (fs *OneTreeFileSystem) RawGetAttr(ino uint64) (*fuse.Attr, fuse.Status) {
