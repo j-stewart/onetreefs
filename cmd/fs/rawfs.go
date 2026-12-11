@@ -153,6 +153,7 @@ func (fs *OneTreeFileSystem) Mkdir(
 	UpdateCMtime(attr)
 	attr.Nlink++ // for the new directory's .. entry
 	fs.MakeInode(input.Mode|syscall.S_IFDIR, 0, input.Owner, out)
+	out.Attr.Nlink++ // for the new directory's . entry
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			onetreefs.SerializeAttr(attr),
@@ -353,6 +354,7 @@ func (fs *OneTreeFileSystem) Link(
 		return err
 	}
 	UpdateCtime(attr)
+	attr.Nlink++
 	out.Attr = *attr
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
