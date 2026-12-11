@@ -69,6 +69,9 @@ func (fs *OneTreeFileSystem) SetAttr(
 			kvs = append(kvs,
 				onetreefs.DataTombstones(fs.snap, attr.Ino, size, attr.Size)...)
 		}
+		if size != attr.Size {
+			UpdateMtime(attr)
+		}
 		attr.Size = size
 	}
 	if mode, ok := input.GetMode(); ok {
@@ -76,15 +79,17 @@ func (fs *OneTreeFileSystem) SetAttr(
 	}
 	if atime, ok := input.GetATime(); ok {
 		attr.Atime = uint64(atime.Unix())
-		attr.Atimensec = uint32(atime.UnixNano())
+		attr.Atimensec = uint32(atime.Nanosecond())
 	}
 	if mtime, ok := input.GetMTime(); ok {
 		attr.Mtime = uint64(mtime.Unix())
-		attr.Mtimensec = uint32(mtime.UnixNano())
+		attr.Mtimensec = uint32(mtime.Nanosecond())
 	}
 	if ctime, ok := input.GetCTime(); ok {
 		attr.Ctime = uint64(ctime.Unix())
-		attr.Ctimensec = uint32(ctime.UnixNano())
+		attr.Ctimensec = uint32(ctime.Nanosecond())
+	} else {
+		UpdateCtime(attr)
 	}
 	if uid, ok := input.GetUID(); ok {
 		attr.Owner.Uid = uid
@@ -110,10 +115,16 @@ func (fs *OneTreeFileSystem) Mknod(
 	if dkv != nil {
 		return fuse.EPERM
 	}
+	attr, err := fs.RawGetAttr(input.NodeId)
+	if err != 0 {
+		return err
+	}
+	UpdateCMtime(attr)
 	fs.MakeInode(input.Mode, input.Rdev, input.Owner, out)
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
+			onetreefs.SerializeAttr(attr),
 			onetreefs.SerializeAttr(&out.Attr)}))
 }
 
@@ -132,6 +143,7 @@ func (fs *OneTreeFileSystem) Mkdir(
 	if err != 0 {
 		return err
 	}
+	UpdateCMtime(attr)
 	attr.Nlink++ // for the new directory's .. entry
 	fs.MakeInode(input.Mode|syscall.S_IFDIR, 0, input.Owner, out)
 	return fuse.Status(
@@ -151,10 +163,16 @@ func (fs *OneTreeFileSystem) Unlink(
 	if err != 0 {
 		return err
 	}
+	dattr, err := fs.RawGetAttr(header.NodeId)
+	if err != 0 {
+		return err
+	}
+	UpdateCMtime(dattr)
 	attr, err := fs.RawGetAttr(dkv.FileInode)
 	if err != 0 {
 		return err
 	}
+	UpdateCMtime(attr)
 	attr.Nlink--
 	var update []onetreefs.KV
 	// TODO we might have reference in memory so may not be able to delete
@@ -167,9 +185,10 @@ func (fs *OneTreeFileSystem) Unlink(
 	} else {
 		update = append(update, onetreefs.SerializeAttr(attr))
 	}
-
-	update = append(update,
-		&onetreefs.DirKV{Inode: dkv.Inode, Hash: dkv.Hash, Filename: dkv.Filename, FileInode: 0, Mode: dkv.Mode})
+	update = append(update, onetreefs.SerializeAttr(dattr))
+	tombstone := *dkv
+	tombstone.FileInode = 0
+	update = append(update, &tombstone)
 	return fuse.Status(fs.snap.Upsert(update))
 }
 
@@ -205,6 +224,7 @@ func (fs *OneTreeFileSystem) Rmdir(
 	if err != 0 {
 		return err
 	}
+	UpdateCMtime(dattr)
 	dattr.Nlink-- // account for removing child's ".."
 	empty, errno := fs.emptyDir(dkv.FileInode)
 	if errno != 0 {
@@ -239,12 +259,22 @@ func (fs *OneTreeFileSystem) Link(
 	if dkv != nil {
 		return fuse.EPERM
 	}
+	dAttr, err := fs.RawGetAttr(input.NodeId)
+	if err != 0 {
+		return err
+	}
+	UpdateCMtime(dAttr)
 	attr, err := fs.RawGetAttr(input.Oldnodeid)
+	if err != 0 {
+		return err
+	}
+	UpdateCtime(attr)
 	out.Attr = *attr
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
-			onetreefs.SerializeAttr(&out.Attr)}))
+			onetreefs.SerializeAttr(&out.Attr),
+			onetreefs.SerializeAttr(dAttr)}))
 }
 
 func (fs *OneTreeFileSystem) Symlink(
@@ -260,12 +290,18 @@ func (fs *OneTreeFileSystem) Symlink(
 	if dkv != nil {
 		return fuse.EPERM
 	}
+	dattr, err := fs.RawGetAttr(header.NodeId)
+	if err != 0 {
+		return err
+	}
+	UpdateCMtime(dattr)
 	fs.MakeInode(syscall.S_IFLNK|0777, 0, header.Owner, out)
 	out.Attr.Size = uint64(len(pointedTo))
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			MakeDirEnt(header.NodeId, linkName, out.Attr.Ino, out.Attr.Mode),
 			onetreefs.SerializeAttr(&out.Attr),
+			onetreefs.SerializeAttr(dattr),
 			&onetreefs.DataKV{Inode: out.Attr.Ino, Start: 0, End: out.Attr.Size, Data: []byte(pointedTo)}}))
 }
 
@@ -294,11 +330,17 @@ func (fs *OneTreeFileSystem) Create(
 	if dkv != nil {
 		return fuse.EPERM
 	}
+	dattr, err := fs.RawGetAttr(input.NodeId)
+	if err != 0 {
+		return err
+	}
+	UpdateCMtime(dattr)
 	fs.MakeInode(input.Mode, 0, input.Owner, &out.EntryOut)
 	return fuse.Status(
 		fs.snap.Upsert([]onetreefs.KV{
 			MakeDirEnt(input.NodeId, name, out.Attr.Ino, out.Attr.Mode),
-			onetreefs.SerializeAttr(&out.Attr)}))
+			onetreefs.SerializeAttr(&out.Attr),
+			onetreefs.SerializeAttr(dattr)}))
 }
 
 func (fs *OneTreeFileSystem) Tmpfile(
@@ -333,8 +375,9 @@ func (fs *OneTreeFileSystem) Write(
 	kvs := onetreefs.BytesToKVs(fs.snap, input.NodeId, uint64(input.Offset), data)
 	if attr.Size < uint64(input.Offset)+uint64(input.Size) {
 		attr.Size = uint64(input.Offset) + uint64(input.Size)
-		kvs = append(kvs, onetreefs.SerializeAttr(attr))
 	}
+	UpdateMtime(attr)
+	kvs = append(kvs, onetreefs.SerializeAttr(attr))
 	errno := fs.snap.Upsert(kvs)
 	return uint32(len(data)), fuse.Status(errno)
 }
@@ -472,9 +515,28 @@ func (fs *OneTreeFileSystem) MakeInode(
 	out.Attr.Owner = owner
 	out.Attr.Rdev = rdev
 	out.Attr.Size = 0
-	// TODO set validity to some long time
 	now := time.Now()
 	out.Attr.SetTimes(&now, &now, &now)
 	out.EntryValid = 86400 // a day
 	out.AttrValid = 86400
+}
+
+func UpdateCtime(attr *fuse.Attr) {
+	now := time.Now()
+	attr.Ctime = uint64(now.Unix())
+	attr.Ctimensec = uint32(now.Nanosecond())
+}
+
+func UpdateMtime(attr *fuse.Attr) {
+	now := time.Now()
+	attr.Mtime = uint64(now.Unix())
+	attr.Mtimensec = uint32(now.Nanosecond())
+}
+
+func UpdateCMtime(attr *fuse.Attr) {
+	now := time.Now()
+	attr.Ctime = uint64(now.Unix())
+	attr.Ctimensec = uint32(now.Nanosecond())
+	attr.Mtime = uint64(now.Unix())
+	attr.Mtimensec = uint32(now.Nanosecond())
 }
