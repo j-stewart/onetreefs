@@ -246,7 +246,84 @@ func (fs *OneTreeFileSystem) Rmdir(
 	return fuse.Status(fs.snap.Upsert(update))
 }
 
-// Rename
+func (fs *OneTreeFileSystem) Rename(
+	cancel <-chan struct{},
+	input *fuse.RenameIn,
+	oldName string,
+	newName string) (code fuse.Status) {
+	source, err := fs.GetDirEnt(input.NodeId, oldName)
+	if err != 0 {
+		return err
+	}
+	target, err := fs.GetDirEnt(input.Newdir, newName)
+	if err != 0 {
+		return err
+	}
+	srcAttr, err := fs.RawGetAttr(source.FileInode)
+	if err != 0 {
+		return err
+	}
+	oldAttr, err := fs.RawGetAttr(input.NodeId)
+	if err != 0 {
+		return err
+	}
+	newAttr, err := fs.RawGetAttr(input.Newdir)
+	if err != 0 {
+		return err
+	}
+	var update []onetreefs.KV
+	if target != nil {
+		if target.Mode == syscall.DT_DIR {
+			empty, errno := fs.emptyDir(target.FileInode)
+			if errno != 0 {
+				return fuse.Status(errno)
+			}
+			if !empty {
+				return fuse.Status(syscall.ENOTEMPTY)
+			}
+			update = append(update,
+				// tombstone for target's "."
+				MakeDirEnt(target.FileInode, ".", 0, 0),
+				// tombstone for target's ".."
+				MakeDirEnt(target.FileInode, "..", 0, 0),
+				&onetreefs.AttrKV{Inode: target.FileInode, Name: "", Data: nil})
+			newAttr.Nlink-- // for ".."
+		} else {
+			targetAttr, err := fs.RawGetAttr(target.FileInode)
+			if err != 0 {
+				return err
+			}
+			targetAttr.Nlink--
+			if targetAttr.Nlink == 0 {
+				// remove the target inode
+				update = append(update,
+					onetreefs.DataTombstones(fs.snap, target.FileInode, 0, targetAttr.Size)...)
+				update = append(update, &onetreefs.AttrKV{Inode: target.FileInode, Name: "", Data: nil})
+			} else {
+				UpdateCtime(targetAttr)
+				update = append(update, onetreefs.SerializeAttr(targetAttr))
+			}
+		}
+	}
+	if source.Mode == syscall.DT_DIR {
+		// to account for moving ".." across
+		oldAttr.Nlink--
+		newAttr.Nlink++
+	}
+	UpdateCtime(srcAttr)
+	UpdateCMtime(oldAttr)
+	UpdateCMtime(newAttr)
+	update = append(update,
+		// tombstone in old directory
+		MakeDirEnt(input.NodeId, oldName, 0, 0),
+		// entry in new directory
+		MakeDirEnt(input.Newdir, newName, source.FileInode, uint32(source.Mode)<<12),
+		onetreefs.SerializeAttr(srcAttr),
+		onetreefs.SerializeAttr(oldAttr),
+		onetreefs.SerializeAttr(newAttr),
+	)
+	return fuse.Status(fs.snap.Upsert(update))
+}
 
 func (fs *OneTreeFileSystem) Link(
 	cancel <-chan struct{},
