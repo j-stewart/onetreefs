@@ -382,12 +382,14 @@ func (fs *OneTreeFileSystem) Symlink(
 			&onetreefs.DataKV{Inode: out.Attr.Ino, Start: 0, End: out.Attr.Size, Data: []byte(pointedTo)}}))
 }
 
-const MAX_SYMLINK = 4096
-
 func (fs *OneTreeFileSystem) Readlink(
 	cancel <-chan struct{},
 	header *fuse.InHeader) (out []byte, code fuse.Status) {
-	contents := make([]byte, 0, MAX_SYMLINK)
+	attr, err := fs.RawGetAttr(header.NodeId)
+	if err != 0 {
+		return nil, err
+	}
+	contents := make([]byte, attr.Size)
 	out, errno := fs.snap.GetData(header.NodeId, 0, contents)
 	return out, fuse.Status(errno)
 }
