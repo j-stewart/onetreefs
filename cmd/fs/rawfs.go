@@ -69,6 +69,13 @@ func (fs *OneTreeFileSystem) SetAttr(
 			kvs = append(kvs,
 				onetreefs.DataTombstones(fs.snap, attr.Ino, size, attr.Size)...)
 		}
+		if size > 1048576*1048576 { // 1 TiB if a file grows too big
+			// then when truncating/deleting we can OOM when
+			// generating tombstones. We don't consistently check this
+			// (yet) in Write etc and could revisit if we move to
+			// extent based tombstones.
+			return fuse.Status(syscall.EFBIG)
+		}
 		if size != attr.Size {
 			UpdateMtime(attr)
 		}
