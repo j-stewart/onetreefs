@@ -33,8 +33,8 @@ func main() {
 		&fuse.MountOptions{
 			Debug:              true,
 			DisableReadDirPlus: true,
-			// I think Mac might require this:
-			// AllowOther: true,
+			AllowOther:         true,
+			Options:            []string{"default_permissions"},
 		})
 	if err != nil {
 		log.Fatalf("error starting fuse server: %v\n", err)
