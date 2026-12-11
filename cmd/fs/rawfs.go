@@ -72,7 +72,7 @@ func (fs *OneTreeFileSystem) SetAttr(
 		attr.Size = size
 	}
 	if mode, ok := input.GetMode(); ok {
-		attr.Mode = mode
+		attr.Mode = (attr.Mode & syscall.S_IFMT) | (mode & 07777)
 	}
 	if atime, ok := input.GetATime(); ok {
 		attr.Atime = uint64(atime.Unix())
