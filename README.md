@@ -174,18 +174,17 @@ container setup in `/docker-pjdfstest`.
 
 ## Status and Future Work
 
-Should you use this for anything real? LOL, no. There are bugs,
-rough edges and a few key missing features. While there are tests it
-has not been exhaustively tested.
-
-Limitations:
-
-- Currently files that have been unlinked (deleted) are removed
-  immediately when their link count goes to 0 whereas they should be
-  kept around until they have been closed by all filehandles.
-- I have some suspicions around bugs in deleting files.
+Should you use this for anything real? LOL, no. There will be
+bugs. There are some tests and works for toy examples but hasn't been
+pushed to reveal behaviour in edge cases. Think of it as an executable
+design doc or a proof of concept rather than a hardened
+implementation.
 
 Future Work:
+
+Currently files that have been unlinked (deleted) are removed
+immediately when their link count goes to 0 whereas they should be
+kept around until they have been closed by all filehandles.
 
 No attempt has been made at optimizing performance. There is a lot of
 low-hanging fruit to be plucked. In particular batching writes to the
@@ -209,8 +208,9 @@ Many symbols in the code are public that don't need to be.
 
 On deletions the tree should be rebalanced to keep O(log n) lookups.
 
-We should recover last known good filesystem state when reading
-corrupted data.
+When reading corrupted data, the filesystem reports an error. It could
+use the copy-on-write status of the data to recover the last known
+good filesystem state.
 
 ## AI Statement
 

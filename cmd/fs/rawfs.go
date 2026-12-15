@@ -22,6 +22,9 @@ func (fs *OneTreeFileSystem) Lookup(
 	header *fuse.InHeader,
 	name string,
 	out *fuse.EntryOut) (status fuse.Status) {
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	dkv, err := fs.GetDirEnt(header.NodeId, name)
 	out.AttrValid = 86400
 	out.EntryValid = 86400
@@ -115,6 +118,9 @@ func (fs *OneTreeFileSystem) Mknod(
 	cancel <-chan struct{},
 	input *fuse.MknodIn,
 	name string, out *fuse.EntryOut) (code fuse.Status) {
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	dkv, err := fs.GetDirEnt(input.NodeId, name)
 	if err != 0 {
 		return err
@@ -139,6 +145,9 @@ func (fs *OneTreeFileSystem) Mkdir(
 	cancel <-chan struct{},
 	input *fuse.MkdirIn,
 	name string, out *fuse.EntryOut) (code fuse.Status) {
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	dkv, err := fs.GetDirEnt(input.NodeId, name)
 	if err != 0 {
 		return err
@@ -168,6 +177,9 @@ func (fs *OneTreeFileSystem) Unlink(
 	header *fuse.InHeader,
 	name string) (code fuse.Status) {
 	dkv, err := fs.GetDirEnt(header.NodeId, name)
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	if err != 0 {
 		return err
 	}
@@ -224,6 +236,9 @@ func (fs *OneTreeFileSystem) Rmdir(
 	cancel <-chan struct{},
 	header *fuse.InHeader,
 	name string) (code fuse.Status) {
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	dkv, err := fs.GetDirEnt(header.NodeId, name)
 	if err != 0 {
 		return err
@@ -259,6 +274,12 @@ func (fs *OneTreeFileSystem) Rename(
 	input *fuse.RenameIn,
 	oldName string,
 	newName string) (code fuse.Status) {
+	if len(oldName) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
+	if len(newName) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	source, err := fs.GetDirEnt(input.NodeId, oldName)
 	if err != 0 {
 		return err
@@ -338,6 +359,9 @@ func (fs *OneTreeFileSystem) Link(
 	input *fuse.LinkIn,
 	name string, out *fuse.EntryOut) (code fuse.Status) {
 	dkv, err := fs.GetDirEnt(input.NodeId, name)
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	if err != 0 {
 		return err
 	}
@@ -373,6 +397,9 @@ func (fs *OneTreeFileSystem) Symlink(
 	linkName string,
 	out *fuse.EntryOut) (code fuse.Status) {
 	dkv, err := fs.GetDirEnt(header.NodeId, linkName)
+	if len(linkName) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	if err != 0 {
 		return err
 	}
@@ -414,6 +441,9 @@ func (fs *OneTreeFileSystem) Create(
 	input *fuse.CreateIn,
 	name string,
 	out *fuse.CreateOut) (code fuse.Status) {
+	if len(name) > 255 {
+		return fuse.Status(syscall.ENAMETOOLONG)
+	}
 	dkv, err := fs.GetDirEnt(input.NodeId, name)
 	if err != 0 {
 		return err
