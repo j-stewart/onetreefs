@@ -31,7 +31,7 @@ func main() {
 			snap:          snap},
 		mountPoint,
 		&fuse.MountOptions{
-			Debug: true,
+			Debug:              true,
 			DisableReadDirPlus: true,
 			// I think Mac might require this:
 			// AllowOther: true,

@@ -27,8 +27,8 @@ func Format(diskfile string) error {
 		Atime: ctime,
 		Mtime: ctime,
 		Ctime: ctime,
-		Uid: uint32(os.Getuid()),
-		Gid: uint32(os.Getgid()),
+		Uid:   uint32(os.Getuid()),
+		Gid:   uint32(os.Getgid()),
 	}
 	sb := onetreefs.Superblock{
 		Version:    1,

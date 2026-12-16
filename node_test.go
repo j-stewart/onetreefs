@@ -178,4 +178,3 @@ func TestOutOfSpace(t *testing.T) {
 	}
 	t.Fatal("never saw ENOSPC")
 }
-
