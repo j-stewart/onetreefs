@@ -26,11 +26,10 @@ func (fs *OneTreeFileSystem) Lookup(
 		return fuse.Status(syscall.ENAMETOOLONG)
 	}
 	dkv, err := fs.GetDirEnt(header.NodeId, name)
-	out.AttrValid = 86400
-	out.EntryValid = 86400
 	if err != 0 {
 		return err
 	}
+	out.EntryValid = 86400
 	if dkv == nil {
 		return fuse.ENOENT
 	}
@@ -39,6 +38,7 @@ func (fs *OneTreeFileSystem) Lookup(
 	if err != 0 {
 		return err
 	}
+	out.AttrValid = 86400
 	out.Attr = *attr
 	out.Generation = 0
 	return fuse.OK
