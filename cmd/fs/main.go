@@ -31,6 +31,8 @@ func main() {
 			snap:          snap},
 		mountPoint,
 		&fuse.MountOptions{
+			FsName: diskFile,
+			Name: "onetreefs",
 			Debug:              true,
 			DisableReadDirPlus: true,
 			AllowOther:         true,
