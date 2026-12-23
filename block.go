@@ -2,6 +2,7 @@ package onetreefs
 
 import (
 	"encoding/binary"
+	"fmt"
 	"hash/crc64"
 	"log"
 )
@@ -62,6 +63,11 @@ type BlockAllocator struct {
 	prefix uint32
 	smalls uint32
 	larges uint32
+}
+
+func (b BlockRef) String() string {
+	return fmt.Sprintf("BlockRef{blockno=%d, birth=%d, children=%d, size=%d}",
+		b.blockno, b.birth, b.children, b.size)
 }
 
 func NewBlockAllocator(sb *Superblock) *BlockAllocator {

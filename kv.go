@@ -2,6 +2,7 @@ package onetreefs
 
 import (
 	"cmp"
+	"fmt"
 	"hash/fnv"
 	"math"
 )
@@ -496,4 +497,16 @@ func DeserializeKey(b *BlockReader) Key {
 	default:
 		return nil
 	}
+}
+
+func (k *DataKey) String() string {
+	return fmt.Sprintf("DataKey{ino=%d, offset=%d}", k.Inode, k.Offset)
+}
+
+func (k *DirKey) String() string {
+	return fmt.Sprintf("DirKey{ino=%d, hash=%x, filename=%s}", k.Inode, k.Hash, k.Filename)
+}
+
+func (k *AttrKey) String() string {
+	return fmt.Sprintf("AttrKey{ino=%d, name=%s}", k.Inode, k.Name)
 }
