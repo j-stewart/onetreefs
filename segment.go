@@ -28,7 +28,8 @@ func (seg Segment) Split(m *SnapshotMutator) (segs []Segment) {
 		newseg := make([]KV, 0, len(seg)/int(min_segs))
 		for a.Size() < target && i < len(seg) {
 			newseg = append(newseg, seg[i])
-			seg[i].Serialize(a)
+			a = m.NewBlockAllocator()
+			Segment(newseg).Serialize(a)
 			i++
 		}
 		segs = append(segs, newseg)
