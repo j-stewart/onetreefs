@@ -14,14 +14,16 @@ const LeafSig uint32 = 0x6661656C
 func (l *Leaf) Upsert(seg Segment, ref BlockRef, a *SnapshotMutator) ([]BlockKV, syscall.Errno) {
 	updateSize := seg.Size(a)
 	newseg := l.data.Coalesce(seg).Clean()
+	if len(newseg) == 0 {
+		log.Printf("Leaf %v is empty after upsert\n", ref)
+		a.Delete(ref)
+		return nil, 0
+	}
 	if a.gen == ref.birth && updateSize+ref.size <= a.BlockSize {
 		newref := a.Append(ref, seg, &Leaf{newseg})
 		return []BlockKV{newref}, 0
 	}
 	a.Delete(ref)
-	if len(newseg) == 0 {
-		return nil, 0
-	}
 	newLeaf := &Leaf{newseg}
 	sa := a.NewBlockAllocator()
 	newLeaf.Serialize(sa)
